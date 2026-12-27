@@ -9,17 +9,29 @@ const EIGHTS_IN_PHRASE = PHRASE / EIGHT;
 const MAX_MOVE = 16;
 const MAX_MOVES = 64;
 
-// The combinations that land back on count 1 (each sums to whole eights).
-export const COMBINATIONS = [
-  { name: "6 + 2", lengths: [6, 2], note: "a six and a two-count fixer make one eight" },
-  { name: "4 + 4", lengths: [4, 4], note: "two fours make one eight" },
-  { name: "6 + 6 + 4", lengths: [6, 6, 4], note: "two sixes and a four make two eights" },
-  { name: "8 + 6 + 6 + 4", lengths: [8, 6, 6, 4], note: "three eights" },
-  { name: "6 + 6 + 6 + 6 + 8", lengths: [6, 6, 6, 6, 8], note: "a full phrase: four sixes, then an eight" },
-  { name: "8 + 8 + 6 + 6 + 4", lengths: [8, 8, 6, 6, 4], note: "a full phrase: two eights, two sixes, a four" },
-  { name: "6 + 6 + 6 + 6 + 6 + 2", lengths: [6, 6, 6, 6, 6, 2], note: "a full phrase: five sixes and a fixer" },
-  { name: "8 + 6 + 6 + 6 + 6", lengths: [8, 6, 6, 6, 6], note: "a full phrase: an eight, then four sixes" },
+// The combinations that land back on count 1 (each sums to whole eights), from beginner to advanced (the user's
+// 2026-12-27 request; general Lindy hop teaching practice, not checked by a teacher).
+export const COMBINATION_LEVELS = ["beginner", "intermediate", "advanced"];
+const COMBINATION_LIST = [
+  ["beginner", [8, 8, 8, 8], "a phrase of eights: swing-outs, circles, 8-count basics"],
+  ["beginner", [6, 2], "a turn and a two-count fixer make one eight"],
+  ["beginner", [4, 4], "two fours make one eight"],
+  ["beginner", [6, 6, 6, 6], "four sixes: three eights; they start on 1, 7, 5, 3"],
+  ["beginner", [6, 6, 6, 6, 8], "four sixes, then a swing-out on the new phrase"],
+  ["intermediate", [6, 6, 4], "two turns and a fixer: two eights"],
+  ["intermediate", [8, 6, 6, 4], "a swing-out, two turns and a fixer: three eights"],
+  ["intermediate", [8, 6, 6, 6, 6], "a swing-out, then four sixes: a full phrase"],
+  ["intermediate", [6, 6, 8, 6, 6], "two turns, a swing-out in the middle, two turns"],
+  ["intermediate", [8, 8, 6, 6, 4], "two swing-outs, two turns, a fixer"],
+  ["intermediate", [8, 8, 8, 6, 2], "three eights, a turn and a fixer to land the phrase"],
+  ["intermediate", [6, 6, 6, 6, 6, 2], "five sixes and a fixer"],
+  ["advanced", [10, 6], "a swing-out stretched with a stop, then a turn"],
+  ["advanced", [12, 12, 8], "long moves that still fill the phrase"],
+  ["advanced", [6, 6, 6, 6, 4, 4], "four sixes, then footwork or breaks in the last eight"],
+  ["advanced", [8, 8, 8, 7, 1], "end the phrase with a hit on a music accent"],
 ];
+export const COMBINATIONS = COMBINATION_LIST.map(([level, lengths, note]) =>
+  ({ level, name: lengths.join(" + "), lengths, note }));
 
 const WORDS = ["", "ONE", "TWO", "THREE", "FOUR", "FIVE", "SIX", "SEVEN", "EIGHT", "NINE", "TEN", "ELEVEN",
   "TWELVE", "THIRTEEN", "FOURTEEN", "FIFTEEN", "SIXTEEN"];

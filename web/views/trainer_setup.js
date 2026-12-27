@@ -3,7 +3,7 @@
 // large Start button and "Forget my settings". Only builds and reads the controls; trainer.js wires them.
 
 import { el } from "../dom.js";
-import { COMBINATIONS } from "./phrase_math.js";
+import { COMBINATIONS, COMBINATION_LEVELS } from "./phrase_math.js";
 import { TEMPO } from "./trainer_screen.js";
 import { buildStrip } from "./trainer_strip.js";
 
@@ -58,8 +58,10 @@ export function buildSetup() {
   const cards = levelCards();
   const tempo = tempoControls();
   const support = supportChoice();
-  const combo = el("select", { id: "trainer-combo" },
-    COMBINATIONS.map((c, i) => el("option", { value: String(i), text: c.name + " (" + c.note + ")" })));
+  const option = (c) => el("option", { value: String(COMBINATIONS.indexOf(c)), text: c.name + " (" + c.note + ")" });
+  const combo = el("select", { id: "trainer-combo" }, COMBINATION_LEVELS.map((level) =>
+    el("optgroup", { label: level[0].toUpperCase() + level.slice(1) },
+      COMBINATIONS.filter((c) => c.level === level).map(option))));
   const twos = el("input", { type: "checkbox", id: "trainer-twos" });
   const own = el("input", { type: "text", id: "trainer-own", inputmode: "numeric", autocomplete: "off" });
   const moveSound = el("input", { type: "checkbox", id: "trainer-move-sound" });

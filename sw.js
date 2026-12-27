@@ -1,6 +1,6 @@
 // The phone app's service worker (D-068): keeps every file of this version for offline use.
 // Built by app/tools/build_pwa.py; a new version replaces the old files on the next visit.
-const VERSION = "f5b548b453950572";
+const VERSION = "4e7863cbb28afe8d";
 const FILES = [
   "./",
   "icons/icon-180.png",
