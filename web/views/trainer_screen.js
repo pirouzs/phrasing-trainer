@@ -10,6 +10,7 @@ import { EIGHT, PHRASE, announceDue, announceText, frame, moveAt, musicPlace, ph
   from "./phrase_math.js";
 import { startMetronome } from "./trainer_audio.js";
 import { buildStrip } from "./trainer_strip.js";
+import { blockAt } from "./song_mix.js";
 
 export const TEMPO = { min: 60, max: 260, step: 2, start: 120 };
 const COUNT_IN = 8;            // one eight of clicks before the first move; its last four show 5 6 7 8
@@ -53,6 +54,9 @@ function buildScreen(levelName) {
   const now = el("span", { class: "ts-value", "data-screen": "now" });
   const next = el("span", { class: "ts-value", "data-screen": "next" });
   const nextPhrase = el("p", { class: "ts-next-phrase", "data-screen": "nextphrase" });
+  const blockName = el("span", { class: "ts-block-name" });
+  const blockInfo = el("span", { class: "ts-block-info" });
+  const block = el("p", { class: "ts-block", "data-screen": "block" }, blockName, " ", blockInfo);
   const tempo = el("p", { class: "ts-tempo", "data-screen": "tempo" });
   const message = el("p", { class: "ts-message", "aria-live": "assertive" });
   const live = el("div", { class: "visually-hidden", "aria-live": "polite", "aria-atomic": "true", "data-screen": "live" });
@@ -67,6 +71,7 @@ function buildScreen(levelName) {
     el("p", { class: "ts-line" }, el("span", { class: "ts-word", text: "NOW" }), now),
     el("p", { class: "ts-line" }, el("span", { class: "ts-word", text: "NEXT" }), next),
     nextPhrase,
+    block,
     el("p", { class: "ts-clock-hint", text: "Count out loud: 1 to 8" }));
   const parts = [
     el("div", { class: "ts-top" }, el("p", { class: "ts-level", text: levelName }), tempo, message, resume,
@@ -76,8 +81,8 @@ function buildScreen(levelName) {
     el("p", { class: "ts-keys", text: "Space or Esc: stop · ↑ ↓: tempo · F: full screen" }),
     live,
   ];
-  return { count, countLabel, countBox, now, next, nextPhrase, tempo, message, live, stop, resume, slower, faster, full,
-    strip, parts };
+  return { count, countLabel, countBox, now, next, nextPhrase, block, blockName, blockInfo, tempo, message, live, stop,
+    resume, slower, faster, full, strip, parts };
 }
 
 function showStripPhrase(ui, run, phraseStart) {
@@ -100,7 +105,42 @@ function showCountIn(ui, run, beat) {
   return null;
 }
 
+// Song mix: the block now in large type, then (smaller) which phrase of the song, its level and the next block.
+function showBlock(ui, run, beat) {
+  if (!run.blocks) return;
+  const { now, next } = blockAt(run.blocks, Math.max(0, beat));
+  const phrase = Math.floor(Math.max(0, beat) / PHRASE) + 1;
+  setText(ui.blockName, (beat < 0 ? "FIRST " : "") + now.name);
+  setText(ui.blockInfo, "phrase " + phrase + " of " + run.phrases + " · " + now.level
+    + (next ? " · next " + next.name + " (" + next.level + ")" : " · the last block"));
+}
+
+// The end of a song: the beat, the voice, the frame loop and the wake lock stop, the screen and the screen reader
+// say so, and keys no longer change anything; Stop goes back to the setup.
+function finishSong(ui, run) {
+  run.finished = true;
+  run.metronome.stop();
+  cancelAnimationFrame(run.frameId);
+  if (window.speechSynthesis) window.speechSynthesis.cancel();
+  if (run.wake) run.wake.release().catch((error) => run.report("Screen lock: " + errorText(error)));
+  run.wake = null;
+  setText(ui.countLabel, "SONG FINISHED");
+  for (const node of [ui.count, ui.now, ui.next, ui.nextPhrase]) setText(node, "");
+  setText(ui.blockName, "");
+  setText(ui.blockInfo, "Stop, then Start for the same song or New mix for another.");
+  setText(ui.live, "Song finished.");
+  ui.strip.setPlace(null, null, null);
+  return null;
+}
+
+function isPastEnd(run, beat) {
+  return Boolean(run.endBeat) && beat >= run.endBeat;
+}
+
 function showBeat(ui, run, beat) {
+  if (run.finished) return null;
+  if (isPastEnd(run, beat)) return finishSong(ui, run);
+  showBlock(ui, run, beat);
   if (beat < 0) return showCountIn(ui, run, beat);
   const f = frame(run.lengths, beat);
   const newPhrase = f.count === 1 && f.eight === 1;
@@ -114,15 +154,16 @@ function showBeat(ui, run, beat) {
   ui.strip.setPlace(beat - phraseStart, run.showMoves ? nowStart : null, run.showMoves ? f.next.startBeat : null);
   if (run.showMoves) {
     setText(ui.now, String(f.now.length));
-    setText(ui.next, f.next.length + " on " + f.next.startCount);
-    setText(ui.nextPhrase, f.next.newPhrase ? "NEW PHRASE" : "");
+    const last = isPastEnd(run, f.next.startBeat);  // the song ends after this move
+    setText(ui.next, last ? "end" : f.next.length + " on " + f.next.startCount);
+    setText(ui.nextPhrase, f.next.newPhrase && !last ? "NEW PHRASE" : "");
   }
   return f;
 }
 
 // After a beat is drawn: one polite line when the move changes, and the optional voice before the next move.
 function afterBeat(ui, run, beat, f) {
-  if (!run.showMoves) return;
+  if (!run.showMoves || run.finished) return;
   if (f) {
     const nowStart = beat - f.now.countInMove + 1;
     if (nowStart !== run.nowStart) {
@@ -131,6 +172,7 @@ function afterBeat(ui, run, beat, f) {
     }
   }
   const upcoming = f ? f.next : { startBeat: 0, length: run.lengths[0], startCount: 1 };
+  if (isPastEnd(run, upcoming.startBeat)) return;  // no move comes after the song
   const ahead = run.bpm > FAST_BPM ? SPEAK_AHEAD_BEATS + 1 : SPEAK_AHEAD_BEATS;
   if (!run.speak || !window.speechSynthesis || !announceDue(upcoming.startBeat, beat, run.announced, ahead)) return;
   run.announced = upcoming.startBeat;
@@ -184,11 +226,12 @@ export function openPracticeScreen(options) {
   const startBeat = () => {
     run.metronome = startMetronome({ bpm: run.bpm, countIn: COUNT_IN,
       soundsFor: soundsFor(run.lengths, run.showMoves, run.moveSound),
-      onError: (error) => report("The sound did not start: " + errorText(error)), onState });
+      onError: (error) => report("The sound did not start: " + errorText(error)), onState,
+      endBeat: run.endBeat || Infinity });
     setText(ui.tempo, run.bpm + " BPM");
   };
   const tick = () => {
-    if (!shell.isOpen()) return;
+    if (!shell.isOpen() || run.finished) return;
     const beat = Math.floor(run.metronome.beatNow());
     if (beat !== run.last && beat >= -COUNT_IN) {
       run.last = beat;
@@ -197,6 +240,7 @@ export function openPracticeScreen(options) {
     run.frameId = requestAnimationFrame(tick);
   };
   const changeTempo = (delta) => {
+    if (run.finished) return;
     const bpm = Math.min(TEMPO.max, Math.max(TEMPO.min, run.bpm + delta));
     if (bpm === run.bpm) return;
     run.bpm = bpm;
@@ -205,7 +249,7 @@ export function openPracticeScreen(options) {
     setText(ui.tempo, bpm + " BPM");
   };
   const onVisible = () => {
-    if (document.visibilityState !== "visible") return;
+    if (document.visibilityState !== "visible" || run.finished) return;
     keepAwake(run, report);
     resume();  // back from another app or a locked screen
   };

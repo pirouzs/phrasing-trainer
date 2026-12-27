@@ -56,7 +56,7 @@ function layer(ctx, noise, part, at) {
 // A running beat: `soundsFor(beat)` names the sounds of each beat (keys of SOUNDS); `onError` hears a refused
 // start of the sound. Returns beatNow() (a fractional beat on the audio clock, allowing for the speaker delay) and
 // stop(). Beats whose time has passed (a hidden tab slows the timer) are skipped, not played late in a bunch.
-export function startMetronome({ bpm, countIn, soundsFor, onError, onState = () => {} }) {
+export function startMetronome({ bpm, countIn, soundsFor, onError, onState = () => {}, endBeat = Infinity }) {
   const AudioCtx = window.AudioContext || window.webkitAudioContext;
   if (!AudioCtx) throw new Error("this browser cannot make sound (no Web Audio)");
   if (navigator.audioSession) {
@@ -75,7 +75,7 @@ export function startMetronome({ bpm, countIn, soundsFor, onError, onState = () 
   let nextBeat = -countIn;
   const timeOf = (beat) => zero + beat * secondsPerBeat;
   const schedule = () => {
-    while (timeOf(nextBeat) < ctx.currentTime + LOOKAHEAD_SECONDS) {
+    while (nextBeat < endBeat && timeOf(nextBeat) < ctx.currentTime + LOOKAHEAD_SECONDS) {  // nothing after a song
       if (timeOf(nextBeat) >= ctx.currentTime) {
         for (const name of soundsFor(nextBeat)) {
           for (const part of SOUNDS[name]) layer(ctx, noise, part, timeOf(nextBeat));
@@ -86,6 +86,7 @@ export function startMetronome({ bpm, countIn, soundsFor, onError, onState = () 
   };
   schedule();
   const timer = setInterval(schedule, TICK_MS);
+  let stopped = false;
   return {
     beatNow: () => (ctx.currentTime - (ctx.outputLatency || 0) - zero) / secondsPerBeat,
     // A new tempo from the beat sounding now: the place in the phrase is kept (no new count-in).
@@ -96,6 +97,8 @@ export function startMetronome({ bpm, countIn, soundsFor, onError, onState = () 
     },
     resume: () => ctx.resume(),
     stop: () => {
+      if (stopped) return;  // the song's end and then Stop may both stop it
+      stopped = true;
       ctx.onstatechange = null;
       clearInterval(timer);
       ctx.close().catch(onError);

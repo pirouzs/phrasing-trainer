@@ -1,6 +1,6 @@
 // The phone app's service worker (D-068): keeps every file of this version for offline use.
 // Built by app/tools/build_pwa.py; a new version replaces the old files on the next visit.
-const VERSION = "4e7863cbb28afe8d";
+const VERSION = "c598b287ba38d521";
 const FILES = [
   "./",
   "icons/icon-180.png",
@@ -15,12 +15,14 @@ const FILES = [
   "web/trainer.css",
   "web/views/dialog_shell.js",
   "web/views/phrase_math.js",
+  "web/views/song_mix.js",
   "web/views/trainer.js",
   "web/views/trainer_audio.js",
   "web/views/trainer_quiz.js",
   "web/views/trainer_screen.js",
   "web/views/trainer_settings.js",
   "web/views/trainer_setup.js",
+  "web/views/trainer_song.js",
   "web/views/trainer_strip.js"
 ];
 const CACHE = "phrasing-trainer-" + VERSION;
