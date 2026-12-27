@@ -1,0 +1,8 @@
+/* The phone app's page (D-068): the trainer alone, clear of the iPhone's notch and home bar (safe areas). */
+body.pwa {
+  max-width: 70rem;
+  padding: max(0.5rem, env(safe-area-inset-top)) max(1rem, env(safe-area-inset-right))
+    calc(1.5rem + env(safe-area-inset-bottom)) max(1rem, env(safe-area-inset-left));
+}
+.pwa-footer { border-top: 2px solid #333333; margin-top: 2rem; padding-top: 0.5rem; font-size: 0.95rem; }
+#offline { font-weight: 700; }
