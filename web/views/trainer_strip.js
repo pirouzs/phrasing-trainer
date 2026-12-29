@@ -42,10 +42,12 @@ export function buildStrip() {
       bars.replaceChildren(...list.map(barNode));
     },
     // The beat's place: `offset` 0-31 in the phrase or null; the start beats of the move now and the next move.
-    setPlace(offset, nowStart, nextStart) {
+    // Without `playhead` only the current eight is lit, not the exact count.
+    setPlace(offset, nowStart, nextStart, playhead = true) {
       cells.forEach((cell, i) => {
-        setFlag(cell, "data-now", i === offset);
-        if (cell.textContent !== (i === offset ? "▲" : "")) cell.textContent = i === offset ? "▲" : "";
+        const isNow = playhead && i === offset;
+        setFlag(cell, "data-now", isNow);
+        if (cell.textContent !== (isNow ? "▲" : "")) cell.textContent = isNow ? "▲" : "";
       });
       eights.forEach((eight, e) => setFlag(eight, "data-current", offset !== null && Math.floor(offset / EIGHT) === e));
       for (const bar of bars.children) {

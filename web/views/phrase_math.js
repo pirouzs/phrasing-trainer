@@ -162,18 +162,32 @@ export function phraseBars(lengths, phraseStart) {
 }
 
 // Support steps: the big count shows on every beat ("full"), on count 1 of each eight ("one"), or on count 1 of
-// each phrase ("phrase"), so the screen can stop counting for you.
-export const SUPPORT_STEPS = ["full", "one", "phrase"];
+// each phrase ("phrase" and "off"), so the screen can stop counting for you.
+export const SUPPORT_STEPS = ["full", "one", "phrase", "off"];
+
+// What else each step shows (D-071), so no step gives away the count it asks you to keep: the playhead and the
+// count a move starts on (with the bars); the place among the four eights (with the strip); the moves themselves.
+const SUPPORT_HELP = Object.freeze({
+  full: Object.freeze({ playhead: true, startCount: true, eights: true, moves: true }),
+  one: Object.freeze({ playhead: false, startCount: false, eights: true, moves: true }),
+  phrase: Object.freeze({ playhead: false, startCount: false, eights: false, moves: true }),
+  off: Object.freeze({ playhead: false, startCount: false, eights: false, moves: false }),
+});
+
+export function supportHelp(support) {
+  return SUPPORT_HELP[support] || SUPPORT_HELP.full;
+}
 
 export function supportShows(support, beat) {
   if (support === "one") return mod(beat, EIGHT) === 0;
-  if (support === "phrase") return mod(beat, PHRASE) === 0;
+  if (support === "phrase" || support === "off") return mod(beat, PHRASE) === 0;
   return true;
 }
 
-// What the voice says before a move: its length and the count it starts on ("six on seven").
-export function announceText(length, startCount) {
-  return lengthWord(length).toLowerCase() + " on " + lengthWord(startCount).toLowerCase();
+// What the voice says before a move: its length and, when given, the count it starts on ("six on seven").
+export function announceText(length, startCount = null) {
+  const word = lengthWord(length).toLowerCase();
+  return startCount === null ? word : word + " on " + lengthWord(startCount).toLowerCase();
 }
 
 // Whether to announce the move starting at `startBeat` now: once, when it is `ahead` beats away or closer (a move

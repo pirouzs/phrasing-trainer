@@ -1,12 +1,12 @@
 // The trainer's practice screen (D-067): a full-window dark screen opened by Start, read from about 2 m. The music
-// count is the biggest thing (blanked by the chosen support step); NOW and NEXT the same size ("NEXT 6 on 7"); the
-// phrase strip below. No flashing on every beat: count 1 of an eight thickens the count's frame and a new phrase
-// turns it amber with the words NEW PHRASE. Keys: Space or Esc stop, ↑ ↓ tempo ±2 (the beat restarts with a
-// count-in), F full screen. The screen is kept awake while it runs. Nothing is recorded.
+// count is the biggest thing; NOW and NEXT the same size ("NEXT 6 on 7"); the phrase strip below. The chosen support
+// step takes these away one by one, down to only the new-phrase sign with "Eyes off" (D-071). No flashing on every
+// beat: count 1 of an eight turns the count's frame white and a new phrase turns it amber with the words NEW PHRASE.
+// Keys: Space or Esc stop, ↑ ↓ tempo ±2 (the place in the phrase is kept), F full screen. The screen is kept awake while it runs. Nothing is recorded.
 
 import { el } from "../dom.js";
 import { createShell } from "./dialog_shell.js";
-import { EIGHT, PHRASE, announceDue, announceText, frame, moveAt, musicPlace, phraseBars, supportShows }
+import { EIGHT, PHRASE, announceDue, announceText, frame, moveAt, musicPlace, phraseBars, supportHelp, supportShows }
   from "./phrase_math.js";
 import { startMetronome } from "./trainer_audio.js";
 import { buildStrip } from "./trainer_strip.js";
@@ -88,7 +88,14 @@ function buildScreen(levelName) {
 function showStripPhrase(ui, run, phraseStart) {
   if (run.phraseShown === phraseStart) return;
   run.phraseShown = phraseStart;
-  ui.strip.setBars(run.showMoves ? phraseBars(run.lengths, phraseStart) : []);
+  const hasBars = run.showMoves && run.help.startCount;  // a bar draws the count its move starts on
+  ui.strip.setBars(hasBars ? phraseBars(run.lengths, phraseStart) : []);
+}
+
+// "6 on 7", or only "6" when the support step leaves the count to you, or nothing with Eyes off.
+function nextText(run, length, startCount) {
+  if (!run.help.moves) return "";
+  return run.help.startCount ? length + " on " + startCount : String(length);
 }
 
 function showCountIn(ui, run, beat) {
@@ -98,7 +105,7 @@ function showCountIn(ui, run, beat) {
   setFlag(ui.countBox, "data-eight-start", false);
   setFlag(ui.countBox, "data-phrase", false);
   setText(ui.now, "");
-  setText(ui.next, run.showMoves ? run.lengths[0] + " on 1" : "");
+  setText(ui.next, run.showMoves ? nextText(run, run.lengths[0], 1) : "");
   setText(ui.nextPhrase, "");
   showStripPhrase(ui, run, 0);
   ui.strip.setPlace(null, null, run.showMoves ? 0 : null);
@@ -107,9 +114,13 @@ function showCountIn(ui, run, beat) {
 
 // Song mix: the block now in large type, then (smaller) which phrase of the song, its level and the next block.
 function showBlock(ui, run, beat) {
-  if (!run.blocks) return;
+  if (!run.blocks || !run.help.moves) return;
   const { now, next } = blockAt(run.blocks, Math.max(0, beat));
   const phrase = Math.floor(Math.max(0, beat) / PHRASE) + 1;
+  if (!run.help.eights) {  // a new block starts on count 1 of an eight, so it would give the eight away
+    setText(ui.blockInfo, "phrase " + phrase + " of " + run.phrases);
+    return;
+  }
   setText(ui.blockName, (beat < 0 ? "FIRST " : "") + now.name);
   setText(ui.blockInfo, "phrase " + phrase + " of " + run.phrases + " · " + now.level
     + (next ? " · next " + next.name + " (" + next.level + ")" : " · the last block"));
@@ -145,17 +156,20 @@ function showBeat(ui, run, beat) {
   const f = frame(run.lengths, beat);
   const newPhrase = f.count === 1 && f.eight === 1;
   setText(ui.countLabel, newPhrase ? "NEW PHRASE" : "");
-  setFlag(ui.countBox, "data-eight-start", f.count === 1);
+  setFlag(ui.countBox, "data-eight-start", run.help.eights ? f.count === 1 : newPhrase);
   setFlag(ui.countBox, "data-phrase", newPhrase);
   setText(ui.count, supportShows(run.support, beat) ? String(f.count) : "");
   const phraseStart = beat - mod(beat, PHRASE);
   showStripPhrase(ui, run, phraseStart);
   const nowStart = beat - f.now.countInMove + 1;
-  ui.strip.setPlace(beat - phraseStart, run.showMoves ? nowStart : null, run.showMoves ? f.next.startBeat : null);
-  if (run.showMoves) {
+  if (run.help.eights) {
+    ui.strip.setPlace(beat - phraseStart, run.showMoves ? nowStart : null, run.showMoves ? f.next.startBeat : null,
+      run.help.playhead);
+  }
+  if (run.showMoves && run.help.moves) {
     setText(ui.now, String(f.now.length));
     const last = isPastEnd(run, f.next.startBeat);  // the song ends after this move
-    setText(ui.next, last ? "end" : f.next.length + " on " + f.next.startCount);
+    setText(ui.next, last ? "end" : nextText(run, f.next.length, f.next.startCount));
     setText(ui.nextPhrase, f.next.newPhrase && !last ? "NEW PHRASE" : "");
   }
   return f;
@@ -164,11 +178,11 @@ function showBeat(ui, run, beat) {
 // After a beat is drawn: one polite line when the move changes, and the optional voice before the next move.
 function afterBeat(ui, run, beat, f) {
   if (!run.showMoves || run.finished) return;
-  if (f) {
+  if (f && run.help.moves) {
     const nowStart = beat - f.now.countInMove + 1;
     if (nowStart !== run.nowStart) {
       run.nowStart = nowStart;
-      setText(ui.live, "Now " + f.now.length + ". Next " + f.next.length + " on " + f.next.startCount + ".");
+      setText(ui.live, "Now " + f.now.length + ". Next " + nextText(run, f.next.length, f.next.startCount) + ".");
     }
   }
   const upcoming = f ? f.next : { startBeat: 0, length: run.lengths[0], startCount: 1 };
@@ -178,7 +192,8 @@ function afterBeat(ui, run, beat, f) {
   run.announced = upcoming.startBeat;
   const voice = window.speechSynthesis;
   if (voice.speaking || voice.pending) voice.cancel();  // cancelling right before speaking can drop the line
-  const line = new SpeechSynthesisUtterance(announceText(upcoming.length, upcoming.startCount));
+  const line = new SpeechSynthesisUtterance(announceText(upcoming.length,
+    run.help.startCount ? upcoming.startCount : null));
   line.lang = "en-US";  // English words even on a Swedish system voice
   line.onerror = (event) => {
     if (event.error !== "interrupted" && event.error !== "canceled") run.report("The voice did not speak: " + event.error);
@@ -215,9 +230,10 @@ export function openPracticeScreen(options) {
     say: options.say });
   shell.dialog.append(...ui.parts);
   if (!options.showMoves) shell.dialog.setAttribute("data-clock", "");
+  shell.dialog.setAttribute("data-support", options.support);
   const report = (text) => setText(ui.message, text);
-  const run = { ...options, phraseShown: null, metronome: null, frameId: 0, last: null, announced: null,
-    nowStart: null, wake: null, closed: false, report, heard: false };
+  const run = { ...options, help: supportHelp(options.support), phraseShown: null, metronome: null, frameId: 0,
+    last: null, announced: null, nowStart: null, wake: null, closed: false, report, heard: false };
   const onState = (state) => {  // offer to continue once the sound has run and then stopped
     if (state === "running") run.heard = true;
     ui.resume.hidden = run.closed || !run.heard || state === "running";

@@ -19,9 +19,10 @@ export const LEVELS = [
   { id: "quiz", title: "Quiz", text: "Work it out in your head. No music." },
 ];
 const SUPPORT = [
-  { id: "full", label: "Full support", text: "the count on every beat" },
-  { id: "one", label: "Count 1 only", text: "the count only on count 1 of each eight" },
-  { id: "phrase", label: "Phrase only", text: "the count only when a new phrase starts" },
+  { id: "full", label: "Full support", text: "the count on every beat, and the count each move starts on" },
+  { id: "one", label: "Count 1 only", text: "the moves, and a sign on count 1 of each eight" },
+  { id: "phrase", label: "Phrase only", text: "the moves, and a sign when a new phrase starts" },
+  { id: "off", label: "Eyes off", text: "only a sign when a new phrase starts, to check yourself" },
 ];
 const PRESETS = [120, 140, 160, 180];
 
@@ -97,7 +98,8 @@ export function buildSetup() {
   const combo = comboPicker();
   const song = buildSongControls();
   const twos = el("input", { type: "checkbox", id: "trainer-twos" });
-  const own = el("input", { type: "text", id: "trainer-own", inputmode: "numeric", autocomplete: "off" });
+  // Not "numeric": a phone's digit keypad has no space key.
+  const own = el("input", { type: "text", id: "trainer-own", inputmode: "text", autocomplete: "off" });
   const moveSound = el("input", { type: "checkbox", id: "trainer-move-sound" });
   const speak = el("input", { type: "checkbox", id: "trainer-speak" });
   const options = {
@@ -114,7 +116,7 @@ export function buildSetup() {
   const forget = el("button", { type: "button", class: "forget", text: "Forget my settings" });
   const sounds = el("fieldset", { class: "sounds" }, el("legend", { text: "Sounds" }),
     el("label", {}, moveSound, " Low sound on each move start"),
-    el("label", {}, speak, " Say the next move (\"six on seven\"; the voice's timing is approximate)"));
+    el("label", {}, speak, " Say the next move (\"six on seven\", or just \"six\" with less screen help; the voice's timing is approximate)"));
   const startArea = el("div", { class: "start-area" }, start,
     el("p", { class: "hint", text: "Space starts and stops too (click an empty spot first, so no button is selected)." }));
   const levelOptions = el("div", { class: "level-options" }, Object.values(options));

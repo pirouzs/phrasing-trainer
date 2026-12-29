@@ -174,8 +174,9 @@ html:has(.trainer-screen) { overflow: hidden; }
 .ts-value { font-variant-numeric: tabular-nums; white-space: nowrap; }
 .ts-next-phrase { min-height: 1.2em; font-size: min(5vh, 3.2vw); font-weight: 800; letter-spacing: 0.05em; color: #ffb000; }
 .ts-clock-hint { display: none; font-size: min(7vh, 5vw); font-weight: 700; }
-.trainer-screen[data-clock] .ts-line { display: none; }
-.trainer-screen[data-clock] .ts-clock-hint { display: block; }
+.trainer-screen[data-clock] .ts-line, .trainer-screen[data-support="off"] .ts-line { display: none; }
+.trainer-screen[data-clock] .ts-clock-hint, .trainer-screen[data-support="off"] .ts-clock-hint { display: block; }
+.trainer-screen[data-support="phrase"] .strip, .trainer-screen[data-support="off"] .strip { display: none; } /* D-071 */
 .trainer-screen .strip { color: #ffffff; }
 .trainer-screen .strip-eight { font-size: min(3.2vh, 1.7rem); }
 .trainer-screen .strip-bars { min-height: 0; }
